@@ -1,0 +1,18 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependencies & build
+node_modules
+dist
+.vercel
+
+# Local dev DB & blob mock
+.local-dev-db
+
+# Env & local
+.env
+.env.*
+.DS_Store
+Thumbs.db
