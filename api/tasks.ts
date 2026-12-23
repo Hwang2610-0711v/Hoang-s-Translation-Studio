@@ -59,10 +59,19 @@ function toIso(v: string | Date): string {
   return v instanceof Date ? v.toISOString() : String(v);
 }
 
+function getBlobToken(): string | undefined {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return process.env.BLOB_READ_WRITE_TOKEN;
+  const fallbackKey = Object.keys(process.env).find(
+    (k) => k.endsWith('_READ_WRITE_TOKEN') && Boolean(process.env[k])
+  );
+  return fallbackKey ? process.env[fallbackKey] : undefined;
+}
+
 async function safeDeleteBlobs(urls: string[]): Promise<void> {
-  if (!urls.length || !process.env.BLOB_READ_WRITE_TOKEN) return;
+  const token = getBlobToken();
+  if (!urls.length || !token) return;
   try {
-    await del(urls);
+    await del(urls, { token });
   } catch {
     // Best effort cleanup
   }

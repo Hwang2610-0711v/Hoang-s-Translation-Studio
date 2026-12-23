@@ -8,6 +8,14 @@ import {
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB safety guard under Vercel 4.5 MB body cap
 
+function getBlobToken(): string | undefined {
+  if (process.env.BLOB_READ_WRITE_TOKEN) return process.env.BLOB_READ_WRITE_TOKEN;
+  const fallbackKey = Object.keys(process.env).find(
+    (k) => k.endsWith('_READ_WRITE_TOKEN') && Boolean(process.env[k])
+  );
+  return fallbackKey ? process.env[fallbackKey] : undefined;
+}
+
 function sanitizeFilename(name: string): string {
   const cleaned = name
     .replace(/[^a-zA-Z0-9._-]/g, '_')
@@ -29,9 +37,11 @@ export default async function handler(req: ApiRequestLike, res: ApiResponseLike)
       return;
     }
 
-    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    const blobToken = getBlobToken();
+    if (!blobToken) {
       res.status(500).json({
-        error: 'Chưa kết nối Vercel Blob (Vercel Storage → Create Database → Blob).',
+        error:
+          'Chưa tìm thấy biến môi trường Vercel Blob (BLOB_READ_WRITE_TOKEN). Nếu bạn vừa mới kết nối Blob trong Vercel Storage, hãy vào Deployments → Redeploy bản mới nhất và đảm bảo biến môi trường đã bật cho Production.',
       });
       return;
     }
@@ -67,6 +77,7 @@ export default async function handler(req: ApiRequestLike, res: ApiResponseLike)
       access: 'public',
       addRandomSuffix: true,
       contentType,
+      token: blobToken,
     });
 
     res.status(200).json({ url: blob.url });

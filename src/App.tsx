@@ -697,31 +697,59 @@ export const App: React.FC = () => {
       return;
     }
 
+    const hasAnyTranslated = pages.some((p) => p.status === 'translated');
+    const activeIdx = activePageId ? pages.findIndex((p) => p.id === activePageId) : -1;
+    const startIndex = hasAnyTranslated && activeIdx >= 0 ? activeIdx : 0;
+    const totalToRun = pages.length - startIndex;
+
+    const priorSummaries =
+      startIndex > 0
+        ? pages
+            .slice(0, startIndex)
+            .filter((p) => typeof p.summary === 'string' && p.summary.trim().length > 0)
+            .map((p) => ({
+              pageId: p.id,
+              pageName: p.name,
+              summary: p.summary!.trim(),
+            }))
+        : [];
+
     cancelBatchRef.current = false;
     setIsBusy(true);
-    let rollingMemory = memory;
+    let rollingMemory: ChapterMemory =
+      priorSummaries.length > 0
+        ? { ...memory, pageSummaries: priorSummaries }
+        : memory;
     let successCount = 0;
 
     setBatchProgress({
       running: true,
       current: 0,
-      total: pages.length,
-      label: 'Đang dịch cả chương...',
+      total: totalToRun,
+      label:
+        startIndex > 0
+          ? `Đang dịch tiếp từ trang ${startIndex + 1}/${pages.length}...`
+          : 'Đang dịch cả chương...',
     });
 
     try {
-      for (let i = 0; i < pages.length; i++) {
+      for (let i = startIndex; i < pages.length; i++) {
         if (cancelBatchRef.current) {
-          notify(`Đã dừng. Hoàn thành ${successCount}/${pages.length} trang.`, 'info');
+          notify(
+            startIndex > 0
+              ? `Đã dừng. Hoàn thành ${successCount}/${totalToRun} trang (từ trang ${startIndex + 1}).`
+              : `Đã dừng. Hoàn thành ${successCount}/${totalToRun} trang.`,
+            'info'
+          );
           break;
         }
         const page = pages[i];
         setActivePageId(page.id);
         setBatchProgress({
           running: true,
-          current: i,
-          total: pages.length,
-          label: `Đang dịch: ${page.name}`,
+          current: i - startIndex,
+          total: totalToRun,
+          label: `Đang dịch trang ${i + 1}/${pages.length}: ${page.name}`,
         });
 
         try {
@@ -736,7 +764,12 @@ export const App: React.FC = () => {
       }
 
       if (!cancelBatchRef.current) {
-        notify(`Hoàn tất dịch ${successCount}/${pages.length} trang!`, 'success');
+        notify(
+          startIndex > 0
+            ? `Hoàn tất dịch tiếp ${successCount}/${totalToRun} trang (từ trang ${startIndex + 1})!`
+            : `Hoàn tất dịch ${successCount}/${totalToRun} trang!`,
+          'success'
+        );
       }
     } finally {
       setIsBusy(false);
